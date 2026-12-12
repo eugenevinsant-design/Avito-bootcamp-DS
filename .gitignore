@@ -1,0 +1,22 @@
+# Local data and predictions
+*.csv.gz
+train.csv
+test.csv
+sample_submission.csv
+submission*.csv
+submission*.txt
+packed_sample_submission.csv
+*.pkl
+*.cbm
+*.pt
+*.pth
+*.zip
+final_pro_results/
+ultimate_results/
+deep_eda_*/
+cache/
+__pycache__/
+.ipynb_checkpoints/
+.venv/
+.env
+.env.*

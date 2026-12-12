@@ -1,0 +1,9 @@
+TESTS (synthetic only, CPU):
+- Python compilation: PASS.
+- End-to-end on 2,880 synthetic rows across 10 days, all 9 model variants, validation, fitting selected models and official Stepik packing: PASS.
+- Interrupted run resumed using completed prediction files: PASS.
+- Additional features unchanged when target column removed: PASS.
+- Fixed previous-ensemble candidate and final weight selection on cached synthetic predictions: PASS.
+- Transformer checkpoint and CatBoost model/schema export: PASS.
+- Real data, actual GPU CatBoost backend, Russian lemmatizer (disabled in smoke), and legacy cache reuse on user's PC: NOT TESTED.
+- Synthetic NDCG is not evidence of expected leaderboard quality.
