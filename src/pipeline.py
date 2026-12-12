@@ -6,12 +6,13 @@ import numpy as np
 import pandas as pd
 import lightgbm as lgb
 from catboost import CatBoostRanker, CatBoostRegressor, Pool, CatBoostError
-from features import raw_days, fold_features, atomic_pickle, atomic_json
-from pro_features import extra_day, robust
-from solution_v3_text import KEY, ordered, evaluate, group_sizes, labels
-from solution_v4_metric import gain_target
-from models import load as legacy_load, robust_columns, gain_model, group_weights
-from pro_transformer import transformer_model
+from src.features import raw_days, fold_features, atomic_pickle, atomic_json
+from src.pro_features import extra_day, robust
+from src.metrics import KEY, ordered, evaluate, group_sizes, labels
+from src.metrics import gain_target
+from src.models import load as legacy_load, robust_columns, gain_model, group_weights
+from src.transformer import transformer_model
+from src.paths import DATA_DIR, ARTIFACTS_DIR, PACK_SCRIPT, code_fingerprint
 
 FOLDS={'d2':([0],[2]),'d3':([0,1],[3]),'d4':([0,1,2],[4]),'test':([0,1,2,3,4],list(range(8,13)))}
 SPECS={
@@ -35,17 +36,9 @@ def sha(p):
 
 def log(*x): print(*x,flush=True)
 
-def old_cache(data,source,args):
-    if args.sample_groups or args.no_lemma: return None
-    old=data/'ultimate_results'/'1cabf0c6b4d6f6ae'
-    try:
-        m=json.loads((old/'manifest.json').read_text(encoding='utf-8')); settings=m['settings']
-        if m['source']!=source or settings['sample_groups']!=0 or settings['no_lemma']: return None
-        here=Path(__file__).parent
-        for name in ('features.py','solution_v2_ranker.py','solution_v3_text.py','solution_v4_metric.py'):
-            if m['code'].get(name)!=sha(here/name): return None
-        log('Verified previous feature-cache provenance (source/code/settings). Reading old cache, never writing it.'); return old/'cache'
-    except (OSError,ValueError,KeyError): return None
+def old_cache(data, source, args):
+    # Historical artifacts are preserved, but cache provenance changed.
+    return None
 
 def old_predictions(old,name,fold,args,cache):
     if old is None or args.iter_scale!=1 or fold=='test': return None
@@ -234,12 +227,12 @@ def select(out,names):
     log('Frozen weights:',dict(zip(names,w.tolist()))); return w,score(w)[1]
 
 def main():
-    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--data',default='..'); p.add_argument('--out',default='final_pro_results'); p.add_argument('--sample-groups',type=int,default=0); p.add_argument('--threads',type=int,default=4); p.add_argument('--device',choices=['auto','cpu','gpu'],default='auto'); p.add_argument('--iter-scale',type=float,default=1.); p.add_argument('--no-lemma',action='store_true'); p.add_argument('--validate-only',action='store_true'); p.add_argument('--models',default=','.join(SPECS)); args=p.parse_args()
+    p=argparse.ArgumentParser(description=__doc__); p.add_argument('--data',default=str(DATA_DIR)); p.add_argument('--out',default=str(ARTIFACTS_DIR/'final_pro_results')); p.add_argument('--sample-groups',type=int,default=0); p.add_argument('--threads',type=int,default=4); p.add_argument('--device',choices=['auto','cpu','gpu'],default='auto'); p.add_argument('--iter-scale',type=float,default=1.); p.add_argument('--no-lemma',action='store_true'); p.add_argument('--validate-only',action='store_true'); p.add_argument('--models',default=','.join(SPECS)); args=p.parse_args()
     if args.sample_groups<0 or args.threads<1 or args.iter_scale<=0: p.error('Invalid settings')
     stages=list(dict.fromkeys(args.models.split(',')))
     if not stages or set(stages)-set(SPECS): p.error('Unknown model')
     data=Path(args.data).resolve(); source={n:sha(data/n) for n in ('train.csv.gz','test.csv.gz')}; here=Path(__file__).parent
-    meta={'source':source,'code':{q.name:sha(q) for q in sorted(here.glob('*.py'))},'settings':{k:v for k,v in vars(args).items() if k not in ('data','out','validate_only')}}
+    meta={'source':source,'code':code_fingerprint(),'settings':{k:v for k,v in vars(args).items() if k not in ('data','out','validate_only')}}
     key=hashlib.sha256(json.dumps(meta,sort_keys=True).encode()).hexdigest()[:16]; out=Path(args.out).resolve()/key; cache=out/'cache'; cache.mkdir(parents=True,exist_ok=True); atomic_json(meta,out/'manifest.json'); log('Run:',out)
     device='CPU'
     if args.device!='cpu':
@@ -275,6 +268,6 @@ def main():
     sample=pd.read_csv(data/'sample_submission.csv',dtype={c:str for c in KEY}); result=sample[KEY].merge(a[KEY+['score']],on=KEY,how='left',validate='one_to_one')
     if len(result)!=len(a) or not np.isfinite(result.score).all(): raise ValueError('Invalid submission')
     csv=out/'submission_final_pro.csv'; result.to_csv(csv,index=False); txt=out/'submission-final-pro-top10.txt'; txt.unlink(missing_ok=True)
-    subprocess.run([sys.executable,str(here/'pack_submission.py'),str(csv),'--candidates',str(data/'test.csv.gz'),'--output',str(txt)],check=True); log('READY FOR STEPIK:',txt)
+    subprocess.run([sys.executable,str(PACK_SCRIPT),str(csv),'--candidates',str(data/'test.csv.gz'),'--output',str(txt)],check=True); log('READY FOR STEPIK:',txt)
 
 if __name__=='__main__': main()

@@ -7,8 +7,9 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 from sklearn.feature_extraction.text import HashingVectorizer
-from solution_v3_text import prepare, normalize, KEY
-from solution_v4_metric import add_context
+from src.text_features import prepare, normalize
+from src.metrics import KEY
+from src.context import add_context
 
 CAT = ['category','location_id']
 BATCH = 12000

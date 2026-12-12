@@ -5,8 +5,9 @@ from collections import Counter
 from functools import lru_cache
 import numpy as np
 import pandas as pd
-from solution_v3_text import normalize, KEY
-from features import atomic_pickle
+from src.text_features import normalize
+from src.metrics import KEY
+from src.features import atomic_pickle
 
 # Confusable letters for mixed Cyrillic/Latin model codes, not a linguistic transliteration.
 CONF = str.maketrans('авекмнорстух','abekmhopctyx')

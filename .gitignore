@@ -1,4 +1,8 @@
-# Local data and predictions
+# Private local datasets and generated artifacts
+/data/*
+!/data/.gitkeep
+/artifacts/*
+!/artifacts/.gitkeep
 *.csv.gz
 train.csv
 test.csv
@@ -15,8 +19,21 @@ final_pro_results/
 ultimate_results/
 deep_eda_*/
 cache/
+catboost_info/
+# Python and Jupyter
 __pycache__/
+*.py[cod]
+.pytest_cache/
+.coverage
+htmlcov/
 .ipynb_checkpoints/
 .venv/
+venv/
+*.egg-info/
+build/
+dist/
+# Local configuration
 .env
 .env.*
+.vscode/
+.idea/

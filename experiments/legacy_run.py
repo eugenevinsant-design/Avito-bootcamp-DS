@@ -9,9 +9,10 @@ from pathlib import Path
 from types import SimpleNamespace
 import numpy as np
 import pandas as pd
-from features import raw_days,fold_features,atomic_json,atomic_pickle
-from models import load,columns,gain_model,group_weights,robust_columns,cat_model,transformer_model
-from solution_v3_text import KEY,evaluate,ordered
+from src.features import raw_days,fold_features,atomic_json,atomic_pickle
+from src.models import load,columns,gain_model,group_weights,robust_columns,cat_model,transformer_model
+from src.metrics import KEY,evaluate,ordered
+from src.paths import DATA_DIR, ARTIFACTS_DIR, PACK_SCRIPT, code_fingerprint
 
 STAGES=['v5','v6','v7','v8','v9','v10','v11','v12']
 LEVEL={'v5':0,'v6':1,'v7':2,'v8':2,'v9':2,'v10':2,'v11':0,'v12':2}
@@ -26,7 +27,7 @@ def sha(p):
 def signature(args,data):
     here=Path(__file__).parent
     source={n:sha(data/n) for n in ('train.csv.gz','test.csv.gz')}
-    code={p.name:sha(p) for p in sorted(here.glob('*.py')) if p.name!='smoke_test.py'}
+    code=code_fingerprint()
     settings={k:v for k,v in vars(args).items() if k not in ['data','out','stages','submit','force','classic','final_only','allow_pretrained']}
     # Local checkpoint paths are recorded, not recursively hashed. Versioned remote identifiers recommended.
     meta={'source':source,'code':code,'settings':settings}
@@ -124,12 +125,12 @@ def final(out,stages,cache,args,data):
     if len(result)!=len(test) or not np.isfinite(result.score).all(): raise ValueError('Submission alignment')
     csv=out/'submission_final.csv'; result.to_csv(csv,index=False)
     txt=out/'submission-final-top10.txt'; txt.unlink(missing_ok=True)
-    subprocess.run([sys.executable,str(Path(__file__).parent/'pack_submission.py'),str(csv),'--candidates',str(data/'test.csv.gz'),'--output',str(txt)],check=True)
+    subprocess.run([sys.executable,str(PACK_SCRIPT),str(csv),'--candidates',str(data/'test.csv.gz'),'--output',str(txt)],check=True)
     print('Submission:',txt.resolve(),flush=True)
 
 def main():
     p=argparse.ArgumentParser(description=__doc__)
-    p.add_argument('--data',default='..'); p.add_argument('--out',default='ultimate_results'); p.add_argument('--stages',default='all',help='all or comma-separated v5,v6,...,v12')
+    p.add_argument('--data',default=str(DATA_DIR)); p.add_argument('--out',default=str(ARTIFACTS_DIR/'ultimate_results')); p.add_argument('--stages',default='all',help='all or comma-separated v5,v6,...,v12')
     p.add_argument('--classic',action='store_true',help='v5,v6,v7,v8,v10 only'); p.add_argument('--sample-groups',type=int,default=0); p.add_argument('--threads',type=int,default=2)
     p.add_argument('--iters',type=int,default=208); p.add_argument('--cat-iters',type=int,default=300); p.add_argument('--no-lemma',action='store_true'); p.add_argument('--allow-unlabeled-domain',action='store_true')
     p.add_argument('--allow-pretrained',action='store_true'); p.add_argument('--e5-model',default='intfloat/multilingual-e5-small'); p.add_argument('--bge-model',default='BAAI/bge-m3'); p.add_argument('--cross-model',default='BAAI/bge-reranker-base')
@@ -144,6 +145,9 @@ def main():
     if not args.final_only and not args.no_lemma and any(LEVEL[s]>0 for s in stages):
         try: import pymorphy3
         except ImportError: p.error('install requirements-classic.txt or use --no-lemma for smoke testing')
+    if not args.final_only and {'v9','v11'}&set(stages):
+        import importlib.util
+        if importlib.util.find_spec('neural_text') is None: p.error('V9/V11 require the unavailable neural_text module; select --classic or --stages v5,v6,v7,v8,v10,v12')
     if not args.final_only and {'v9','v11'}&set(stages) and not args.allow_pretrained:
         if ('v9' in stages and not all(Path(x).is_dir() for x in [args.e5_model,args.bge_model])) or ('v11' in stages and not Path(args.cross_model).is_dir()): p.error('check competition rules; use --allow-pretrained or local checkpoint paths, or --classic')
     key,meta=signature(args,data); out=root/key; cache=out/'cache'; cache.mkdir(parents=True,exist_ok=True); atomic_json(meta,out/'manifest.json')

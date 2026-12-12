@@ -1,7 +1,7 @@
 import numpy as np
-from models import device
-from solution_v3_text import group_sizes
-from solution_v4_metric import gain_target
+from src.models import device
+from src.metrics import group_sizes
+from src.metrics import gain_target
 
 def transformer_model(tr,va,cols,args,save_path=None):
     import torch
